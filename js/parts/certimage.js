@@ -3,10 +3,10 @@
 // 넣는 것: 증서(나비, TIME TRAVEL, 견습 가이드 수료증, 반·번호, 마쳤다 문장, 장면 카드 앞면 6장, 날짜·본부),
 //   훈련 기록(예측 표, 관찰 일지 정답 카드와 단어·뜻·장면, ★ 도전 답), "단서 수첩 n개 보고", 맨 아래 출처·수업 목적 문구.
 // 넣지 않는 것: 단추, 카드 뒷면 문장, 단서 문장 등 교과서 문장.
-//   두 번째 여행의 '내 예측'은 본문 문장이므로 그 열을 빼고 질문과 실제로 일어난 일만 그린다.
+//   두 번째 여행은 '결말을 알려 준 문장' 상자: 고른 문장(본문 문장) 열을 빼고 장면 / 고름(✓ 또는 '없다') / 내 이유만 그린다.
 // 기록이 없는 상자는 화면과 같이 뺀다.
 import { line } from '../text.js';
-import { SCENES, MOODS } from '../../data/scenes.js';
+import { SCENES, MOODS, PREDICTS } from '../../data/scenes.js';
 
 const W = 1366;
 const H = 768;
@@ -37,14 +37,15 @@ const loadRetry = (src) => loadImage(src).catch(() => loadImage(src + (src.inclu
 export function certData(rec) {
   const predicts = [];
   for (const id of ['p1', 'p2', 'p3']) {
-    let mine = null;
     if (rec.trip === 2) {
-      if (!rec.picks || !rec.picks[id]) continue; // 화면에서도 기록 없는 줄은 뺀다
-    } else {
-      if (!rec.predict || !rec.predict[id]) continue;
-      mine = line(`${id}.${rec.predict[id]}`);
+      // 결말을 알려 준 문장: 고른 문장(교과서 문장)은 넣지 않고 ✓ 또는 "없다"만. 화면에서도 기록 없는 줄은 뺀다
+      const p = rec.picks && rec.picks[id];
+      if (!p) continue;
+      predicts.push({ q: line('s10.sceneNo', { n: PREDICTS[id].scene }), chose: p.d === null ? line('btn.none') : '✓', why: String(p.why || '') });
+      continue;
     }
-    predicts.push({ q: line(`s10.${id}`), mine, real: line(`s10.${id}Real`) });
+    if (!rec.predict || !rec.predict[id]) continue;
+    predicts.push({ q: line(`s10.${id}`), mine: line(`${id}.${rec.predict[id]}`), real: line(`s10.${id}Real`) });
   }
   const moods = [];
   for (const id of ['m1', 'm2', 'm3']) {
@@ -216,35 +217,43 @@ export async function makeCertificateImage(rec, { scale = SCALE, type = 'image/p
   const box = (x, top, w, h) => { ctx.fillStyle = C.surface; roundPath(ctx, x, top, w, h, 8); ctx.fill(); };
 
   // 예측 표
+  // 첫 여행: 질문 / 내 예측 / 실제로 일어난 일. 두 번째 여행: 결말을 알려 준 문장 — 장면 / 고름(✓ 또는 "없다") / 내 이유
   if (data.predicts.length) {
+    const t2 = data.trip === 2;
+    const head = t2 ? ['s10.colScene', 's10.colChose', 's10.colWhy'] : ['s10.colQ', 's10.colMine', 's10.colReal'];
+    const cells = data.predicts.map((p) => (t2 ? { q: p.q, mine: p.chose, last: p.why } : { q: p.q, mine: p.mine, last: p.real }));
     const ix = rx + 20;
     const iw = rw - 40;
+    ctx.font = font(400, 16);
+    const hW = (id) => ctx.measureText(line(id)).width;
+    const qHead = hW(head[0]);
+    const mHead = hW(head[1]);
     ctx.font = font(400, 18);
-    const qW = Math.max(...data.predicts.map((p) => ctx.measureText(p.q).width));
+    const qW = Math.max(qHead, ...cells.map((c) => ctx.measureText(c.q).width));
     ctx.font = font(700, 18);
-    const mW = data.trip === 1 ? Math.max(ctx.measureText(line('s10.colMine')).width, ...data.predicts.map((p) => ctx.measureText(p.mine).width)) : 0;
+    const mW = Math.max(mHead, ...cells.map((c) => ctx.measureText(c.mine).width));
     const colMine = ix + qW + 24;
-    const colReal = data.trip === 1 ? colMine + mW + 24 : colMine;
+    const colReal = colMine + mW + 24;
     const realW = ix + iw - colReal;
     ctx.font = font(400, 18);
-    const rows = data.predicts.map((p) => ({ ...p, realLines: wrap(ctx, p.real, realW) }));
+    // 내 이유(학생이 쓴 글)는 세 줄까지. 비운 이유는 빈칸 한 줄
+    const rows = cells.map((c) => { const ls = c.last ? wrap(ctx, c.last, realW) : []; return { ...c, realLines: ls.length ? (t2 ? clip(ctx, ls, 3, realW) : ls) : [''] }; });
     const bodyH = rows.reduce((s, r) => s + r.realLines.length * 27 + 12, 0);
     const h = 14 + 26 + 8 + 26 + bodyH + 10;
     box(rx, y, rw, h);
     let yy = y + 14 + 13;
-    // 두 번째 여행은 '내 예측' 열이 없으므로 상자 제목도 "실제로 일어난 일"
-    text(line(data.trip === 1 ? 's10.predictTitle' : 's10.colReal'), ix, yy, { weight: 700, size: 18, color: C.accent });
+    text(line(t2 ? 's10.endTitle' : 's10.predictTitle'), ix, yy, { weight: 700, size: 18, color: C.accent });
     yy += 13 + 8 + 12;
-    text(line('s10.colQ'), ix, yy, { size: 16, color: C.muted });
-    if (data.trip === 1) text(line('s10.colMine'), colMine, yy, { size: 16, color: C.muted });
-    text(line('s10.colReal'), colReal, yy, { size: 16, color: C.muted });
+    text(line(head[0]), ix, yy, { size: 16, color: C.muted });
+    text(line(head[1]), colMine, yy, { size: 16, color: C.muted });
+    text(line(head[2]), colReal, yy, { size: 16, color: C.muted });
     yy += 14;
     for (const r of rows) {
       ctx.fillStyle = C.line;
       ctx.fillRect(ix, yy, iw, 1);
       const mid = yy + 6 + 13.5;
       text(r.q, ix, mid, { size: 18, color: C.muted });
-      if (data.trip === 1) text(r.mine, colMine, mid, { weight: 700, size: 18 });
+      text(r.mine, colMine, mid, { weight: 700, size: 18 });
       r.realLines.forEach((l, i) => text(l, colReal, mid + i * 27, { size: 18 }));
       yy += r.realLines.length * 27 + 12;
     }

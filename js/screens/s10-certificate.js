@@ -71,26 +71,32 @@ export function renderCertificate(root, { go, app, opts = {} }) {
   paper.setAttribute('aria-label', line('s10.name'));
 
   // ----- 오른쪽: 훈련 기록 -----
-  // 내 예측과 실제로 일어난 일 (맞았다 틀렸다는 표시하지 않는다). 두 번째 여행은 '내 예측' 칸에 예측 자리에서 고른 문장.
+  // 첫 여행: 내 예측과 실제로 일어난 일 (맞았다 틀렸다는 표시하지 않는다).
+  // 두 번째 여행: 결말을 알려 준 문장 — 장면 / 내가 고른 문장 / 내 이유 (장면 2·4·5). "없다"는 "없다", 비운 이유는 빈칸.
+  // 기록이 없는 줄("장면 5부터"로 온 학생 등)은 숨긴다.
   const rows = [];
   for (const id of ['p1', 'p2', 'p3']) {
-    let mine = null;
     if (rec.trip === 2) {
       const p = rec.picks[id];
-      if (p) mine = el('td', { className: 'cert-mine', lang: p.d === null ? 'ko' : 'en', textContent: p.d === null ? line('btn.none') : lineText(PREDICTS[id].scene, p.d) });
-    } else if (rec.predict[id]) {
-      mine = el('td', { className: 'cert-mine', textContent: line(`${id}.${rec.predict[id]}`) });
+      if (!p) continue;
+      rows.push(el('tr', {},
+        el('th', { scope: 'row', textContent: line('s10.sceneNo', { n: PREDICTS[id].scene }) }),
+        el('td', { className: 'cert-mine', lang: p.d === null ? 'ko' : 'en', textContent: p.d === null ? line('btn.none') : lineText(PREDICTS[id].scene, p.d) }),
+        // 내 이유는 두 줄까지(저장 그림은 칸이 넓어 세 줄). 넘치면 아래 상자가 화면 밖으로 밀려나므로 줄임표로 줄인다
+        el('td', { className: 'cert-why' }, el('span', { className: 'cert-why-text', textContent: String(p.why || '') }))));
+      continue;
     }
-    if (!mine) continue;
+    if (!rec.predict[id]) continue;
     rows.push(el('tr', {},
       el('th', { scope: 'row', textContent: line(`s10.${id}`) }),
-      mine,
+      el('td', { className: 'cert-mine', textContent: line(`${id}.${rec.predict[id]}`) }),
       el('td', { className: 'cert-real', textContent: line(`s10.${id}Real`) })));
   }
+  const heads = rec.trip === 2 ? ['s10.colScene', 's10.colPick', 's10.colWhy'] : ['s10.colQ', 's10.colMine', 's10.colReal'];
   const predictBox = rows.length ? el('section', { className: 'cert-box cert-predict-box' },
-    label('h3', 's10.predictTitle'),
+    label('h3', rec.trip === 2 ? 's10.endTitle' : 's10.predictTitle'),
     el('table', { className: 'cert-predicts' },
-      el('thead', {}, el('tr', {}, ...['s10.colQ', 's10.colMine', 's10.colReal'].map((id) => { const th = label('th', id); th.scope = 'col'; return th; }))),
+      el('thead', {}, el('tr', {}, ...heads.map((id) => { const th = label('th', id); th.scope = 'col'; return th; }))),
       el('tbody', {}, ...rows))) : null;
 
   // 관찰 일지: 정답 카드가 화살표로 이어진다. 처음에 다른 카드를 고른 기록(예전 방식 포함)이어도 정답 카드를 보인다.

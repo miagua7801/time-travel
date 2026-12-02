@@ -193,6 +193,12 @@ export const COPY = {
   's10.colQ': { voice: 'label', text: '질문' },
   's10.colMine': { voice: 'label', text: '내 예측' },
   's10.colReal': { voice: 'label', text: '실제로 일어난 일' },
+  // 두 번째 여행: '내 예측과 실제로 일어난 일' 대신 (스토리보드 S10 '내 예측'·'수료증 저장' 줄)
+  's10.endTitle': { voice: 'label', text: '결말을 알려 준 문장' },
+  's10.colScene': { voice: 'label', text: '장면' },
+  's10.colPick': { voice: 'label', text: '내가 고른 문장' },
+  's10.colWhy': { voice: 'label', text: '내 이유' },
+  's10.colChose': { voice: 'label', text: '고름' },
   's10.moodTitle': { voice: 'label', text: '관찰 일지 · Eckels의 마음' },
   's10.starTitle': { voice: 'label', text: '★ 도전' },
   's10.starCount': { voice: 'label', text: '{n}개 보고' },

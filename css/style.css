@@ -1089,9 +1089,9 @@ button.clue-count { min-height: 44px; padding: 4px var(--s2); font-weight: 700; 
     transition: none !important;
   }
 }
-/* 두 번째 여행: '내 예측' 칸에 고른 영어 문장이 들어가 길다. 질문 칸을 줄바꿈해 문장 칸을 넓힌다 */
-.cert[data-trip="2"] .cert-predicts tbody th { white-space: normal; width: 9.5em; }
-.cert[data-trip="2"] .cert-real { width: 9em; }
+/* 두 번째 여행: 결말을 알려 준 문장 — 장면 / 내가 고른 문장(영어, 길다) / 내 이유(학생이 쓴 한 줄) */
+.cert-why { padding: 6px 0 6px 12px; vertical-align: top; width: 12em; word-break: keep-all; overflow-wrap: anywhere; }
+.cert-why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* ---------- 되감기: 임무 목록, 장면 넘기기, 수첩 안내, 완료 상자 ---------- */
 .tasks { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--s3); font-size: 18px; }
