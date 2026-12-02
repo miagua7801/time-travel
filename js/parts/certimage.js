@@ -216,10 +216,21 @@ export async function makeCertificateImage(rec, { scale = SCALE, type = 'image/p
   const GAP = 14;
   const box = (x, top, w, h) => { ctx.fillStyle = C.surface; roundPath(ctx, x, top, w, h, 8); ctx.fill(); };
 
-  // 예측 표
+  // 학생이 쓴 글(두 번째 여행의 내 이유, ★ 도전 답)은 세 줄까지, 나머지는 "…".
+  // 그림은 1366×768 한 장이므로, 모두 세 줄이면 넘칠 때는 두 줄, 한 줄로 함께 줄여 어느 답도 빠지지 않게 한다.
+  const LH2 = 24; // 줄인 글의 줄 간격
+  const lowers = [data.moods.length ? 'mood' : null, data.stars.length ? 'star' : null].filter(Boolean);
+  const lw = lowers.length === 2 ? (rw - GAP) / 2 : rw;
+  const MOOD_H = 14 + 26 + 8 + (84 + 4 + 30 + 27 + 24) + 14; // 관찰 일지 상자에 필요한 높이
+  const ddW = lw - 40 - 64 - 12;
+  ctx.font = font(700, 18);
+  const starRaw = data.stars.map((s) => wrap(ctx, s.text, ddW));
+
+  // 예측 표 자리 재기
   // 첫 여행: 질문 / 내 예측 / 실제로 일어난 일. 두 번째 여행: 결말을 알려 준 문장 — 장면 / 고름(✓ 또는 "없다") / 내 이유
+  const t2 = data.trip === 2;
+  let P = null;
   if (data.predicts.length) {
-    const t2 = data.trip === 2;
     const head = t2 ? ['s10.colScene', 's10.colChose', 's10.colWhy'] : ['s10.colQ', 's10.colMine', 's10.colReal'];
     const cells = data.predicts.map((p) => (t2 ? { q: p.q, mine: p.chose, last: p.why } : { q: p.q, mine: p.mine, last: p.real }));
     const ix = rx + 20;
@@ -236,10 +247,32 @@ export async function makeCertificateImage(rec, { scale = SCALE, type = 'image/p
     const colReal = colMine + mW + 24;
     const realW = ix + iw - colReal;
     ctx.font = font(400, 18);
-    // 내 이유(학생이 쓴 글)는 세 줄까지. 비운 이유는 빈칸 한 줄
-    const rows = cells.map((c) => { const ls = c.last ? wrap(ctx, c.last, realW) : []; return { ...c, realLines: ls.length ? (t2 ? clip(ctx, ls, 3, realW) : ls) : [''] }; });
-    const bodyH = rows.reduce((s, r) => s + r.realLines.length * 27 + 12, 0);
-    const h = 14 + 26 + 8 + 26 + bodyH + 10;
+    // 비운 이유는 빈칸 한 줄
+    const raw = cells.map((c) => (c.last ? wrap(ctx, c.last, realW) : []));
+    P = { head, cells, ix, iw, colMine, colReal, realW, raw };
+  }
+  // 첫 여행 예측 줄은 그대로(27px). 두 번째 여행 줄과 ★ 답 줄은 maxL줄까지(24px)
+  const predictRows = (maxL) => P.cells.map((c, i) => {
+    const ls = P.raw[i];
+    if (!t2) return { ...c, realLines: ls.length ? ls : [''], lh: 27, pad: 12 };
+    ctx.font = font(400, 18);
+    return { ...c, realLines: ls.length ? clip(ctx, ls, maxL, P.realW) : [''], lh: LH2, pad: 10 };
+  });
+  const predictH = (rows) => 14 + 26 + 8 + 26 + rows.reduce((s, r) => s + r.realLines.length * r.lh + r.pad, 0) + 10;
+  const starH = (maxL) => 14 + 26 + 8 + starRaw.reduce((s, ls) => s + Math.min(ls.length, maxL) * LH2 + 10, 0) + 14;
+  const fits = (maxL) => {
+    const lowerTop = y + (P ? predictH(predictRows(maxL)) + GAP : 0);
+    const need = Math.max(data.moods.length ? MOOD_H : 0, data.stars.length ? starH(maxL) : 0);
+    return BOTTOM - lowerTop >= need;
+  };
+  let maxL = 3;
+  while (maxL > 1 && !fits(maxL)) maxL--;
+
+  // 예측 표
+  if (P) {
+    const { head, ix, iw, colMine, colReal } = P;
+    const rows = predictRows(maxL);
+    const h = predictH(rows);
     box(rx, y, rw, h);
     let yy = y + 14 + 13;
     text(line(t2 ? 's10.endTitle' : 's10.predictTitle'), ix, yy, { weight: 700, size: 18, color: C.accent });
@@ -254,16 +287,14 @@ export async function makeCertificateImage(rec, { scale = SCALE, type = 'image/p
       const mid = yy + 6 + 13.5;
       text(r.q, ix, mid, { size: 18, color: C.muted });
       text(r.mine, colMine, mid, { weight: 700, size: 18 });
-      r.realLines.forEach((l, i) => text(l, colReal, mid + i * 27, { size: 18 }));
-      yy += r.realLines.length * 27 + 12;
+      r.realLines.forEach((l, i) => text(l, colReal, mid + i * r.lh, { size: 18 }));
+      yy += r.realLines.length * r.lh + r.pad;
     }
     y += h + GAP;
   }
 
   // 아래: 관찰 일지 · ★ 도전
   const lowerH = BOTTOM - y;
-  const lowers = [data.moods.length ? 'mood' : null, data.stars.length ? 'star' : null].filter(Boolean);
-  const lw = lowers.length === 2 ? (rw - GAP) / 2 : rw;
   lowers.forEach((kind, k) => {
     const bx = rx + k * (lw + GAP);
     box(bx, y, lw, lowerH);
@@ -292,21 +323,17 @@ export async function makeCertificateImage(rec, { scale = SCALE, type = 'image/p
       const tw = ctx.measureText(line('s10.starTitle')).width;
       text(line('s10.starCount', { n: data.stars.length }), ix + tw + 6, titleY + 1, { size: 16, color: C.muted });
       let yy = titleY + 13 + 8;
-      const limit = y + lowerH - 14;
       const ddX = ix + 64 + 12;
-      const ddW = ix + iw - ddX;
-      for (const s of data.stars) {
-        const room = Math.floor((limit - yy - 12) / 27);
-        if (room < 1) break;
+      data.stars.forEach((s, k) => {
         ctx.font = font(700, 18);
-        const ls = clip(ctx, wrap(ctx, s.text, ddW), room, ddW);
+        const ls = clip(ctx, starRaw[k], maxL, ddW); // 답은 maxL줄(세 줄)까지, 나머지는 "…"
         ctx.fillStyle = C.line;
         ctx.fillRect(ix, yy, iw, 1);
-        const mid = yy + 6 + 13.5;
+        const mid = yy + 5 + 12;
         text(s.scene, ix, mid + 1, { size: 16, color: C.muted });
-        ls.forEach((l, i) => text(l, ddX, mid + i * 27, { weight: 700, size: 18 }));
-        yy += ls.length * 27 + 12;
-      }
+        ls.forEach((l, i) => text(l, ddX, mid + i * LH2, { weight: 700, size: 18 }));
+        yy += ls.length * LH2 + 10;
+      });
     }
   });
 

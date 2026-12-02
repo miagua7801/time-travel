@@ -1091,7 +1091,14 @@ button.clue-count { min-height: 44px; padding: 4px var(--s2); font-weight: 700; 
 }
 /* 두 번째 여행: 결말을 알려 준 문장 — 장면 / 내가 고른 문장(영어, 길다) / 내 이유(학생이 쓴 한 줄) */
 .cert-why { padding: 6px 0 6px 12px; vertical-align: top; width: 12em; word-break: keep-all; overflow-wrap: anywhere; }
-.cert-why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 두 줄까지 보이고 나머지는 "…" (내 이유, ★ 도전 답). 저장 그림은 세 줄 */
+.cert-why-text, .cert-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 긴 답(이유 3개 + ★ 답 4개, 100자씩)도 1366×768 한 화면에 들어가게 훈련 기록의 줄 간격과 줄 여백을 줄인다 (글자 크기는 그대로 18px) */
+.cert-record { gap: 10px; }
+.cert-record .cert-box { padding-top: 12px; padding-bottom: 12px; }
+.cert-predicts tbody th, .cert-mine, .cert-real, .cert-why { padding-top: 4px; padding-bottom: 4px; line-height: 1.3; }
+.cert-star { padding: 4px 0; }
+.cert-star dd { line-height: 1.3; }
 
 /* ---------- 되감기: 임무 목록, 장면 넘기기, 수첩 안내, 완료 상자 ---------- */
 .tasks { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--s3); font-size: 18px; }
