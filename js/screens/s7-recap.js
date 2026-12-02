@@ -6,6 +6,7 @@ import { line } from '../text.js';
 import { getScene } from '../content.js';
 import { SCENES, PREDICTS } from '../../data/scenes.js';
 import { makeCard } from '../parts/cardview.js';
+import { tidyQuotes } from '../parts/quotes.js';
 
 // 고른 줄의 글 (두 번째 여행). 기기에는 D 번호만 있으므로 잠긴 본문에서 찾는다.
 function lineText(sceneNo, d) {
@@ -28,7 +29,7 @@ export function renderRecap(root, { go, app }) {
     let mine = null;
     if (rec.trip === 2) {
       const p = rec.picks[id];
-      if (p) mine = el('dd', { lang: p.d === null ? 'ko' : 'en', textContent: p.d === null ? line('btn.none') : lineText(PREDICTS[id].scene, p.d) });
+      if (p) mine = el('dd', { lang: p.d === null ? 'ko' : 'en', textContent: p.d === null ? line('btn.none') : tidyQuotes(lineText(PREDICTS[id].scene, p.d)) });
     } else if (rec.predict[id]) {
       mine = el('dd', { textContent: line(`${id}.${rec.predict[id]}`) });
     }
